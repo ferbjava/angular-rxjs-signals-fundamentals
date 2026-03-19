@@ -3,7 +3,7 @@ import { Component, inject, Input, OnChanges, OnDestroy, SimpleChanges } from '@
 import { NgIf, NgFor, CurrencyPipe } from '@angular/common';
 import { Product } from '../product';
 import { ProductService } from '../product.service';
-import { Subscription, tap } from 'rxjs';
+import { catchError, EMPTY, Subscription, tap } from 'rxjs';
 
 @Component({
     selector: 'pm-product-detail',
@@ -19,7 +19,13 @@ export class ProductDetailComponent implements OnChanges, OnDestroy {
     const id = changes['productId'].currentValue;
     if (id) {
       this.sub = this.productService.getProduct(id)
-        .subscribe((product) => this.product = product);
+      .pipe(
+        catchError((err) => {
+          this.errorMessage = err;
+          return EMPTY;
+        })
+      )
+      .subscribe((product) => this.product = product);
     }
   }
 
