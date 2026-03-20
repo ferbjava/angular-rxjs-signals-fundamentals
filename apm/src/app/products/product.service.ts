@@ -1,7 +1,10 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
+  BehaviorSubject,
   catchError,
+  combineLatest,
+  filter,
   map,
   Observable,
   of,
@@ -24,6 +27,10 @@ export class ProductService {
   private errorService = inject(HttpErrorService);
   private reviewService = inject(ReviewService);
 
+  private productSelectedSubject = new BehaviorSubject<number | undefined>(undefined);
+
+  readonly productSelected$ = this.productSelectedSubject.asObservable();
+
   readonly products$ = this.http.get<Product[]>(this.productsUrl)
   .pipe(
     tap((p) => console.log(JSON.stringify(p))),
@@ -31,14 +38,31 @@ export class ProductService {
     catchError((err) => this.handleError(err)),
   );
 
-  getProduct(id: number): Observable<Product> {
-    const url = this.productsUrl + '/' + id;
-    return this.http.get<Product>(url).pipe(
-      tap(() => console.log('In service pipeline, getProduct')),
+  readonly product1$ = this.productSelected$
+    .pipe(
+      filter(Boolean),
+      switchMap((id) => {
+        const url = this.productsUrl + '/' + id;
+        return this.http.get<Product>(url).pipe(
+          switchMap((product) => this.getProductWithReview(product)),
+          catchError((err) => this.handleError(err)),
+        );
+      })
+    );
+
+  product$ = combineLatest([
+    this.productSelected$,
+    this.products$])
+    .pipe(
+      map(([selectedProductId, products]) => 
+        products.find((p) => p.id === selectedProductId)),
+      filter(Boolean),
       switchMap((product) => this.getProductWithReview(product)),
-      tap((x) => console.log(x)),
       catchError((err) => this.handleError(err)),
     );
+
+  productSelected(selectedProductId: number): void {
+    this.productSelectedSubject.next(selectedProductId);
   }
 
   getProductWithReview(product: Product): Observable<Product> {
