@@ -21,11 +21,18 @@ export class CartService {
   eLenght = effect(() => console.log('Cart array lenght: ' + this.cartItems().length));
 
   addToCart(product: Product): void {
-    this.cartItems.update(items => [...items, {product, quantity: 1} as CartItem]);
-    // alternatively:
-    // const cartItem = {product, quantity: 1} as CartItem;
-    // this.cartItems.update(items => {items.push(cartItem); return items;});
-  };
+    this.cartItems.update(items => {
+      const existingItem = items.find(item => item.product.id === product.id);
+      if (existingItem) {
+        return items.map(item => 
+          item.product.id === product.id 
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
+        );
+      }
+      return [...items, { product, quantity: 1 } as CartItem];
+    });
+  }
 
   removeFromCart(cartItem: CartItem): void {
     this.cartItems.update(items => items.filter(item => item.product.id !== cartItem.product.id));
